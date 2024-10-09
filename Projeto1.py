@@ -8,12 +8,16 @@ from sklearn.linear_model import Ridge, RidgeCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_squared_error
 import pandas as pd
-import os.path
+import seaborn as sns
 
 
 def divide_data_sets():
-    data = read_file_pandas('Projeto1/mlNOVA/mlNOVA/X_train.csv')
+    data = read_file_pandas('mlNOVA/X_train.csv')
     #test = read_file_pandas('data_files/X_test.csv')
+
+    sns.pairplot(data.sample(200), kind="hist")
+    corr = data.corr()
+    sns.heatmap(corr,annot=True)
 
     idx = range(0,data.shape[0], 257)
 
@@ -70,29 +74,20 @@ def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
     plt.show()
     plt.savefig('baseline.pdf')
 
-def polynomial_regression(x_train, y_train, x_test, y_test):
+def polynomial_regression(x_train, y_train, x_test, y_test, isRidge):
     
-    print("ridge2 -> mean_squared_error")
-    ridge2 = RidgeCV()
-    ridge2.fit(x_train, y_train)             # Fit a ridge regression on the training data
-    pred2 = ridge2.predict(x_test)           # Use this model to predict the test data
-    print("x.cols " + str(x.columns.__len__) )
-    #print(pd.Series(ridge2.coef_, index = x.columns)) # Print coefficients
-    #print("r2 coefs -> " + str(ridge2.coef_) + " x.cols -> " + x.columns)
-    print(mean_squared_error(y_test, pred2))          # Calculate the test MSE
+    if isRidge:
+        ridge2 = RidgeCV()
+        ridge2.fit(x_train, y_train)             # Fit a ridge regression on the training data
+        y_pred = ridge2.predict(x_test)  
+        root_mean_square_error(y_test, y_pred)
+        plot_y_yhat(y_test.to_numpy(), y_pred)
     
     
     smaller_x_train, smaller_x_test, smaller_y_train, smaller_y_test = train_test_split(x_test, y_test, test_size=0.2, random_state = 42, shuffle=True)
 
 
     validate_poly_regression(smaller_x_train, smaller_y_train, smaller_x_test, smaller_y_test, degree= 5)
-
-    #pipeline = Pipeline([('scaler', StandardScaler()), ('regressor', LinearRegression())])
-
-    
-    #print("X_test -> ")
-    #print(x_test)
-
 
 def validate_poly_regression(x_train, y_train, x_val, y_val, degree=1 , regressor=None, max_features=None): #degrees=range(1,15)
     
@@ -108,8 +103,6 @@ def validate_poly_regression(x_train, y_train, x_val, y_val, degree=1 , regresso
     
     print("n of features = " + str(pipeline['scaler'].n_output_features_))
     print("mean_squared_error = " + str(mean_squared_error(y_val, y_pred)))   
-
-    #y_pred = pipeline.predict(X_to_test)
     
     plot_y_yhat(y_val.to_numpy(), y_pred)
 
@@ -124,7 +117,13 @@ def read_file_pandas(path):
     else:
         raise ValueError('File format not supported')
 
+def root_mean_square_error(actual, predicted):
+    mse = mean_squared_error(actual, predicted)
+    rmse = (mse)**(1/2)
+    # Print the RMSE
+    print("The calculated Root Mean Square Error (RMSE) is: " + str(rmse))
+
 x_train, x_test, y_train, y_test = divide_data_sets()
 
-linearRegression(x_train, y_train, x_test, y_test)
-#polynomial_regression(x_train, y_train, x_test, y_test)
+#linearRegression(x_train, y_train, x_test, y_test)
+polynomial_regression(x_train, y_train, x_test, y_test, False)
