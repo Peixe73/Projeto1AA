@@ -15,8 +15,8 @@ import seaborn as sns
 
 
 def divide_data_sets():
-    data = read_file_pandas('data_files/X_train.csv')
-    test = read_file_pandas('data_files/X_test.csv')
+    data = read_file_pandas('mlNOVA/X_train.csv')
+    #test = read_file_pandas('data_files/X_test.csv')
     
     #corr = data.corr()
     #sns.heatmap(corr,annot=True)
@@ -32,15 +32,15 @@ def divide_data_sets():
     y = y.drop(columns=['v_x_1', 'v_y_1', 'v_x_2', 'v_y_2', 'v_x_3', 'v_y_3', 'Id', 't'])
     #print(y)
     
-    sns.pairplot(x.sample(200), kind="hist")
+    #sns.pairplot(x.sample(200), kind="hist")
 
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.01, random_state = 42, shuffle=True) #testsize era 0.2
+    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.05, shuffle=True) #testsize era 0.2
     
-    smaller_x_train, smaller_x_test, smaller_y_train, smaller_y_test = train_test_split(x_test, y_test, test_size=0.2, random_state = 42, shuffle=True)
+    smaller_x_train, smaller_x_test, smaller_y_train, smaller_y_test = train_test_split(x_test, y_test, test_size=0.1, shuffle=True)
 
     isRidge = False
 
-    validate_poly_regression(smaller_x_train, smaller_y_train, smaller_x_test, smaller_y_test, isRidge, degree= 5)
+    validate_poly_regression(smaller_x_train, smaller_y_train, smaller_x_test, smaller_y_test, isRidge, [4,7])
     
 
 def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
@@ -69,7 +69,7 @@ def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
     plt.savefig('baseline.pdf')
 
 
-def validate_poly_regression(x_train, y_train, x_val, y_val, isRidge, degree=1 , regressor=None, max_features=None): #degrees=range(1,15)
+def validate_poly_regression(x_train, y_train, x_val, y_val, isRidge, degree , regressor=None, max_features=None): #degrees=range(1,15)
     
     if isRidge:
         ridge2 = RidgeCV()
@@ -87,7 +87,7 @@ def validate_poly_regression(x_train, y_train, x_val, y_val, isRidge, degree=1 ,
         
     else:
         #print("degree = " + str(degrees))
-        pipeline = make_pipeline(PolynomialFeatures(degree = degree), RidgeCV(alphas = [1,2,3,4,5,10,50]))
+        pipeline = make_pipeline(PolynomialFeatures(degree), RidgeCV(alphas = [1**-4, 1**-3, 1**-2,1**-1]))
         
         reg = pipeline.fit(x_train, y_train)
         
