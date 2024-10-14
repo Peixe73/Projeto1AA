@@ -9,11 +9,12 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_squared_error
 import pandas as pd
 import seaborn as sns
+import time
 
 
 def divide_data_sets():
     data = read_file_pandas('mlNOVA/X_train.csv')
-    #test = read_file_pandas('data_files/X_test.csv')
+    test = read_file_pandas('mlNOVA/X_test.csv')
 
     #sns.pairplot(data.sample(200), kind="hist")
     #corr = data.corr()
@@ -30,9 +31,25 @@ def divide_data_sets():
     y = y.drop(columns=['v_x_1', 'v_y_1', 'v_x_2', 'v_y_2', 'v_x_3', 'v_y_3', 'Id', 't'])
 
     #return train_val_test_split(x, y, 0.9, 0.05)
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.1, shuffle=True) 
-    x_train, x_test, y_train, y_test = train_test_split(x_test, y_test, test_size=0.1, shuffle=True)
-    return x_train, x_test, y_train, y_test
+
+    #print("Percentage of Data: 10%")
+    #x_train, x_val, y_train, y_val = train_test_split(x, y, test_size=0.1, shuffle=True)
+    #x_train, x_val, y_train, y_val = train_test_split(x_val, y_val, test_size=0.9, shuffle=True) 
+
+    x_train, x_val, y_train, y_val = train_test_split(x, y, test_size=0.9, shuffle=True)
+    x_val, x_test, y_val, y_test = train_test_split(x_val, y_val, test_size=0.5, shuffle=True)
+
+    #idx = range(0,test.shape[0], 257)
+
+    #x_test = test.iloc[idx]
+    #x_test = x_test.drop(columns=['Id'])
+    #x_test = pd.DataFrame(np.repeat(x.values, 256, axis=0), columns=x.columns)
+    #x_test['t'] = test['t']
+
+    #y_test = test.iloc[test.index.delete(idx)]
+    #y_test = y_test.drop(columns=['Id', 't'])
+
+    return x_train, x_val, x_test, y_train, y_val, y_test
 
 def train_val_test_split(x, y, train_size, val_size):
     trajectories = int(x.shape[0]/257)
@@ -60,7 +77,10 @@ def train_val_test_split(x, y, train_size, val_size):
 
     return x_train, x_val, x_test, y_train, y_val, y_test
 
-def linearRegression(x_train, y_train, x_test, y_test):
+def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
+
+    print("Linear Regression")
+    start_time = time.time()
 
     pipeline = Pipeline([
     ('scaler', StandardScaler()),  # Normalizes the features
@@ -69,13 +89,24 @@ def linearRegression(x_train, y_train, x_test, y_test):
     
     pipeline.fit(x_train, y_train)
     
+    # Predict on the validation data
+    y_validation_pred = pipeline.predict(x_val)
+
     # Predict on the test data
-    y_pred = pipeline.predict(x_test)
+    #y_test_pred = pipeline.predict(x_test)
     #y_pred = pipeline.predict()
 
-    print(get_score(y_test, y_pred))
+    print("Validation Score:")
+    get_score(y_val, y_validation_pred)
+    #print("Test Score:")
+    #get_score(y_test, y_test_pred)
+
+    end_time = time.time()
+    print("--- Elapsed %s seconds to train the linear model---" % (end_time - start_time))
     
-    plot_y_yhat(y_test.to_numpy(), y_pred)
+    plot_y_yhat(y_val.to_numpy(), y_validation_pred)
+    #plot_y_yhat(y_test.to_numpy(), y_test_pred)
+    #y_test.to_csv('baseline-model.csv',index=False)
     
 
 def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
@@ -86,7 +117,6 @@ def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
     else:
         idx = np.arange(len(y_test))
     plt.figure(figsize=(10,10))
-
 
     for i in range(6):
         x0 = np.min(y_test[idx,i])
@@ -99,44 +129,36 @@ def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
         plt.axis('square')
     plt.savefig(plot_title+'.pdf')
     plt.show()
-    plt.savefig('baseline.pdf')
 
-def validate_poly_regression(x_train, y_train, x_val, y_val, isRidge, degree , regressor=None, max_features=None): #degrees=range(1,15)
+def validate_poly_regression(x_train, y_train, x_val, y_val, degree , regressor=None, max_features=None): #degrees=range(1,15)
+
+    print("Polynomial Regression")
+
+    start_time = time.time()
+
+    pipeline = make_pipeline(PolynomialFeatures(degree), RidgeCV(alphas = [1**-4, 1**-3, 1**-2,1**-1]))
     
-    if isRidge:
-        ridge2 = RidgeCV()
-        reg = ridge2.fit(x_train, y_train)             # Fit a ridge regression on the training data
-        y_pred = ridge2.predict(x_val)  
-        get_score(y_val, y_pred)
-        
-        test_score = reg.score(x_train, y_train)
-        val_score = reg.score(x_val, y_val)
-        
-        print("reg test score = " + str(test_score) + " reg val score = " + str(val_score))
-        
-        plot_y_yhat(y_val.to_numpy(), y_pred)
-        
-        
-    else:
-        #print("degree = " + str(degrees))
-        pipeline = make_pipeline(PolynomialFeatures(degree), RidgeCV(alphas = [1**-4, 1**-3, 1**-2,1**-1]))
-        
-        reg = pipeline.fit(x_train, y_train)
-        
-        y_pred = pipeline.predict(x_val)
-        
-        test_score = reg.score(x_train, y_train)
-        val_score = reg.score(x_val, y_val)
-        
-        print("reg test score = " + str(test_score) + " reg val score = " + str(val_score))
-        
-        print("n of features = " + str(pipeline.named_steps.polynomialfeatures.n_output_features_))
-        get_score(y_val, y_pred)
-        #print("mean_squared_error = " + str(mean_squared_error(y_val, y_pred)))   
+    reg = pipeline.fit(x_train, y_train)
+    
+    # Predict on the validation data
+    y_validation_pred = pipeline.predict(x_val)
 
-        #y_pred = pipeline.predict(X_to_test)
-        
-        plot_y_yhat(y_val.to_numpy(), y_pred)
+    print("Degree = " + str(degree))
+    get_score(y_val, y_validation_pred)
+    
+    test_score = reg.score(x_train, y_train)
+    val_score = reg.score(x_val, y_val)
+
+    print("reg test score = " + str(test_score) + " reg val score = " + str(val_score))
+    
+    print("n of features = " + str(pipeline.named_steps.polynomialfeatures.n_output_features_))
+
+    end_time = time.time()
+    print("--- Elapsed %s seconds to train the polynomial model---" % (end_time - start_time))
+    
+    #sns.pairplot(y_val, kind="hist")
+    plot_y_yhat(y_val.to_numpy(), y_validation_pred)
+    #y_test.to_csv('polynomial_submission.csv',index=False)
 
 
 def read_file_pandas(path):
@@ -151,16 +173,15 @@ def read_file_pandas(path):
 
 def get_score(actual, predicted):
     mse = mean_squared_error(actual, predicted)
-    rmse = (mse)**(1/2)
+    rmse = np.sqrt(mse)
     # Print the RMSE
     print("The calculated Root Mean Square Error (RMSE) is: " + str(rmse))
     
     #acc_score = accuracy_score(actual, predicted) 
     #print('accuracy score : ', acc_score)
 
-#x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets()
-x_train, x_test, y_train, y_test = divide_data_sets()
+x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets()
+#x_train, x_test, y_train, y_test = divide_data_sets()
 
-#linearRegression(x_train, y_train, x_test, y_test)
-isRidge = False
-validate_poly_regression(x_train, y_train, x_test, y_test, isRidge, 6)
+linearRegression(x_train, y_train, x_val, y_val, x_test, y_test)
+validate_poly_regression(x_train, y_train, x_val, y_val, 5)
