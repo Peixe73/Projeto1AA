@@ -13,8 +13,8 @@ import time
 
 
 def divide_data_sets():
-    data = read_file_pandas('./X_train.csv')
-    test = read_file_pandas('./X_test.csv')
+    data = read_file_pandas('mlNOVA/X_train.csv')
+    test = read_file_pandas('mlNOVA/X_test.csv')
 
     #sns.pairplot(data.sample(200), kind="hist")
     #corr = data.corr()
@@ -109,12 +109,12 @@ def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
     return pipeline
 
 
-def y_test_csv(model,x_test):
+def y_test_csv(model,x_test,file_name):
     y_test_pred = model.predict(x_test)
     y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',4:'x_3',5:'y_3'})
     y_test_pred.index.name = 'id'
 
-    y_test_pred.to_csv('baseline-model.csv')
+    y_test_pred.to_csv(file_name)
 
 
 def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
@@ -191,9 +191,9 @@ def get_score(actual, predicted):
 x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets()
 #x_train, x_test, y_train, y_test = divide_data_sets()
 
-X_TEST = read_file_pandas('./X_test.csv').set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
+X_TEST = read_file_pandas('mlNOVA/X_test.csv').set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
 linear_regression = linearRegression(x_train, y_train, x_val, y_val, x_test, y_test)
-y_test_csv(linear_regression,X_TEST)
+y_test_csv(linear_regression,X_TEST,'baseline-model.csv')
 
 
 #validate_poly_regression(x_train, y_train, x_val, y_val, 5)
