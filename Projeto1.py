@@ -43,6 +43,98 @@ def divide_data_sets(train_size, val_size):
 
     return x_train, x_val, x_test, y_train, y_val, y_test
 
+def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
+    print("Linear Regression")
+    start_time = time.time()
+
+    pipeline = Pipeline([
+    ('scaler', StandardScaler()),  # Normalizes the features
+    ('regressor', LinearRegression())
+    ])
+
+    pipeline.fit(x_train, y_train)
+
+    # Predict on the validation data
+    y_validation_pred = pipeline.predict(x_val)
+
+    # Predict on the test data
+    #y_test_pred = pipeline.predict(x_test)
+    #y_pred = pipeline.predict()
+
+    print("Validation Score:")
+    get_score(y_val, y_validation_pred)
+    #print("Test Score:")
+    #get_score(y_test, y_test_pred)
+
+    end_time = time.time()
+    print("--- Elapsed %s seconds to train the linear model---" % (end_time - start_time))
+
+    plot_y_yhat(y_val.to_numpy(), y_validation_pred)
+
+    return pipeline
+
+def y_test_csv(model,x_test,file_name):
+
+    y_test_pred = model.predict(x_test)
+    y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',
+    y_test_pred.index.name = 'id'
+
+    y_test_pred.to_csv(file_name)
+
+
+def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
+    labels = ['x_1','y_1','x_2','y_2','x_3','y_3']
+    MAX = 500
+    if len(y_test) > MAX:
+        idx = np.random.choice(len(y_test),MAX, replace=False)
+    else:
+        idx = np.arange(len(y_test))
+    plt.figure(figsize=(10,10))
+
+    for i in range(6):
+        x0 = np.min(y_test[idx,i])
+        x1 = np.max(y_test[idx,i])
+        plt.subplot(3,2,i+1)
+        plt.scatter(y_test[idx,i],y_pred[idx,i])
+        plt.xlabel('True '+labels[i])
+        plt.ylabel('Predicted '+labels[i])
+        plt.plot([x0,x1],[x0,x1],color='red')
+        plt.axis('square')
+    plt.savefig(plot_title+'.pdf')
+    plt.show()
+
+def validate_poly_regression(x_train, y_train, x_val, y_val, degrees=range(1,15), regressor=
+    print("Polynomial Regression")
+
+    start_time = time.time()
+
+    if regressor == None:
+        regressor = RidgeCV(alphas = [1**-4, 1**-3, 1**-2,1**-1])
+
+    for degree in degrees:
+        pipeline = make_pipeline(PolynomialFeatures(degree), regressor)
+
+        pipeline.fit(x_train, y_train)
+
+        print('DEGREE',degree,'\nno. of features:',pipeline.named_steps.polynomialfeatures.n
+
+        y_pred = pipeline.predict(x_val)
+
+        poly_rmse = rmse(y_val,y_pred)
+        print('poly_rmse degree', degree, ':', poly_rmse)
+
+        if degree == degrees[0] or poly_rmse < smallest_rmse:
+            smallest_rmse = poly_rmse
+            best_model = pipeline
+
+        plot_y_yhat(y_val.to_numpy(), y_pred)
+
+    end_time = time.time()
+    print("--- Elapsed %s seconds to train the polynomial model---" % (end_time - start_time
+
+    print('The best model is:',best_model, '\nWith validation error:',smallest_rmse)
+    return best_model, smallest_rmse          
+                                                                                      
 def validate_knn_regression(x_train, y_train, x_val, y_val, k=30):
     print("K-Nearest Neighbors Regressor")
 
