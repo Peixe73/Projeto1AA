@@ -101,9 +101,10 @@ def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
     return pipeline
 
 
-def y_test_csv(model,x_test,file_name):
+def y_test_csv(model,x_test, y_test,file_name):
     y_test_pred = model.predict(x_test)
     y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',4:'x_3',5:'y_3'})
+    get_score(y_test, y_test_pred)
     y_test_pred.index.name = 'id'
 
     y_test_pred.to_csv(file_name)
@@ -159,8 +160,9 @@ def validate_poly_regression(x_train, y_train, x_val, y_val, degree , regressor=
     #sns.pairplot(y_val, kind="hist")
     plot_y_yhat(y_val.to_numpy(), y_validation_pred)
     #y_test.to_csv('polynomial_submission.csv',index=False)
+    return pipeline
 
-def validate_knn_regression(x_train, y_train, x_val, y_val, k=5):
+def validate_knn_regression(x_train, y_train, x_val, y_val, k=30):
     print("K-Nearest Neighbors Regressor")
 
     start_time = time.time()
@@ -208,10 +210,17 @@ x_train, x_val, y_train, y_val = divide_data_sets()
 #linear_regression = linearRegression(x_train, y_train, x_val, y_val, x_test, y_test)
 #y_test_csv(linear_regression,X_TEST,'baseline-model.csv')
 
+#test_data = read_file_pandas('mlNOVA/X_test.csv')
+#X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
+#Y_TEST = X_TEST.copy().drop(columns=['t'])
+#poly_regression = validate_poly_regression(x_train, y_train, x_val, y_val, 5)
+#y_test_csv(poly_regression,X_TEST, Y_TEST,'polynomial_submission.csv')
 #validate_poly_regression(x_train, y_train, x_val, y_val, 5)
 
-X_TEST = read_file_pandas('mlNOVA/X_test.csv').set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
+test_data = read_file_pandas('mlNOVA/X_test.csv')
+X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
+Y_TEST = X_TEST.copy().drop(columns=['t'])
 knn_regression = validate_knn_regression(x_train, y_train, x_val, y_val)
-y_test_csv(knn_regression,X_TEST,'knn_submission.csv')
+y_test_csv(knn_regression,X_TEST, Y_TEST,'knn_submission.csv')
 
 
