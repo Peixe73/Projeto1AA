@@ -1,20 +1,20 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split, GroupShuffleSplit
 import scipy
-from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.linear_model import LinearRegression
-from sklearn.neighbors import  KNeighborsRegressor
-from sklearn.linear_model import Ridge, RidgeCV
+from sklearn.linear_model import Ridge, RidgeCV, LassoCV
 from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import  KNeighborsRegressor
 from sklearn.metrics import mean_squared_error
 import pandas as pd
 import seaborn as sns
 import time
 
 
-def divide_data_sets():
+def divide_data_sets(train_size, val_size):
     data = read_file_pandas('mlNOVA/X_train.csv')
 
     #sns.pairplot(data.sample(200), kind="hist")
@@ -35,137 +35,13 @@ def divide_data_sets():
     y = data.iloc[data.index.delete(idx)]
     y = y.drop(columns=['v_x_1', 'v_y_1', 'v_x_2', 'v_y_2', 'v_x_3', 'v_y_3', 'Id', 't'])
 
-    #return train_val_test_split(x, y, 0.9, 0.05)
-
-    #print("Percentage of Data: 10%")
-    #x_train, x_val, y_train, y_val = train_test_split(x, y, test_size=0.1, shuffle=True)
-    #x_train, x_val, y_train, y_val = train_test_split(x_val, y_val, test_size=0.9, shuffle=True)
-
-    print("Percentage of Training Data: 90%")
-    print("Percentage of Validation Data: 10%")
-    x_train, x_val, y_train, y_val = train_test_split(x, y, test_size=0.9, shuffle=True)
-    #x_val, x_test, y_val, y_test = train_test_split(x_val, y_val, test_size=0.5, shuffle=True)
-    #return x_train, x_val, x_test, y_train, y_val, y_test
-    return x_train, x_val, y_train, y_val
-
-def train_val_test_split(x, y, train_size, val_size):
-    trajectories = int(x.shape[0]/257)
-
-    #x
-    train_set_size = int(trajectories*train_size)
-    idx_train = range(0, train_set_size*257, 1)
-    x_train = x.iloc[idx_train]
-    y_train = y.iloc[idx_train]
-    print(x_train)
-    print(y_train)
-
-    val_set_size = int(trajectories*val_size)
-    idx_val = range(train_set_size*257, (train_set_size + val_set_size)*257, 1)
-    x_val = x.iloc[idx_val]
-    y_val = y.iloc[idx_val]
-    print(x_val)
-    print(y_val)
-
-    idx_test = range((train_set_size + val_set_size)*257, trajectories*257, 1)
-    x_test = x.iloc[idx_test]
-    y_test = y.iloc[idx_test]
-    print(x_test)
-    print(y_val)
+    print(f"Percentage of Training Data: {train_size*100}%")
+    print(f"Percentage of Validation Data: {val_size*100}%")
+    print(f"Percentage of Test Data: {(1-train_size-val_size)*100}%")
+    x_train, x_temp, y_train, y_temp = train_test_split(x,y,train_size=train_size)
+    x_val, x_test, y_val, y_test= train_test_split(x_temp,y_temp,train_size=val_size/(1-trai
 
     return x_train, x_val, x_test, y_train, y_val, y_test
-
-def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
-
-    print("Linear Regression")
-    start_time = time.time()
-
-    pipeline = Pipeline([
-    ('scaler', StandardScaler()),  # Normalizes the features
-    ('regressor', LinearRegression())
-    ])
-
-    pipeline.fit(x_train, y_train)
-
-    # Predict on the validation data
-    y_validation_pred = pipeline.predict(x_val)
-
-    # Predict on the test data
-    #y_test_pred = pipeline.predict(x_test)
-    #y_pred = pipeline.predict()
-
-    print("Validation Score:")
-    get_score(y_val, y_validation_pred)
-    #print("Test Score:")
-    #get_score(y_test, y_test_pred)
-
-    end_time = time.time()
-    print("--- Elapsed %s seconds to train the linear model---" % (end_time - start_time))
-
-    plot_y_yhat(y_val.to_numpy(), y_validation_pred)
-
-    return pipeline
-
-
-def y_test_csv(model,x_test, y_test,file_name):
-    y_test_pred = model.predict(x_test)
-    y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',4:'x_3',5:'y_3'})
-    get_score(y_test, y_test_pred)
-    y_test_pred.index.name = 'id'
-
-    y_test_pred.to_csv(file_name)
-
-
-def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
-    labels = ['x_1','y_1','x_2','y_2','x_3','y_3']
-    MAX = 500
-    if len(y_test) > MAX:
-        idx = np.random.choice(len(y_test),MAX, replace=False)
-    else:
-        idx = np.arange(len(y_test))
-    plt.figure(figsize=(10,10))
-
-    for i in range(6):
-        x0 = np.min(y_test[idx,i])
-        x1 = np.max(y_test[idx,i])
-        plt.subplot(3,2,i+1)
-        plt.scatter(y_test[idx,i],y_pred[idx,i])
-        plt.xlabel('True '+labels[i])
-        plt.ylabel('Predicted '+labels[i])
-        plt.plot([x0,x1],[x0,x1],color='red')
-        plt.axis('square')
-    plt.savefig(plot_title+'.pdf')
-    plt.show()
-
-def validate_poly_regression(x_train, y_train, x_val, y_val, degree , regressor=None, max_features=None): #degrees=range(1,15)
-
-    print("Polynomial Regression")
-
-    start_time = time.time()
-
-    pipeline = make_pipeline(PolynomialFeatures(degree), RidgeCV(alphas = [1**-4, 1**-3, 1**-2,1**-1]))
-
-    reg = pipeline.fit(x_train, y_train)
-
-    # Predict on the validation data
-    y_validation_pred = pipeline.predict(x_val)
-
-    print("Degree = " + str(degree))
-    get_score(y_val, y_validation_pred)
-
-    test_score = reg.score(x_train, y_train)
-    val_score = reg.score(x_val, y_val)
-
-    print("reg test score = " + str(test_score) + " reg val score = " + str(val_score))
-
-    print("n of features = " + str(pipeline.named_steps.polynomialfeatures.n_output_features_))
-
-    end_time = time.time()
-    print("--- Elapsed %s seconds to train the polynomial model---" % (end_time - start_time))
-
-    #sns.pairplot(y_val, kind="hist")
-    plot_y_yhat(y_val.to_numpy(), y_validation_pred)
-    #y_test.to_csv('polynomial_submission.csv',index=False)
-    return pipeline
 
 def validate_knn_regression(x_train, y_train, x_val, y_val, k=30):
     print("K-Nearest Neighbors Regressor")
@@ -199,15 +75,15 @@ def read_file_pandas(path):
     else:
         raise ValueError('File format not supported')
 
+def rmse(y, y_pred):
+    return np.sqrt(mean_squared_error(y,y_pred))
+
 def get_score(actual, predicted):
     mse = mean_squared_error(actual, predicted)
     rmse = np.sqrt(mse)
     # Print the RMSE
     print("The calculated Root Mean Square Error (RMSE) is: " + str(rmse))
-
-    #acc_score = accuracy_score(actual, predicted)
-    #print('accuracy score : ', acc_score)
-
+                                                                                      
 def calculateR (data):
     gravConst = scipy.constants.G
 
@@ -250,25 +126,40 @@ def calculateRi(col1, col2, col3, gravConst, i):
     r1 = r1r2Div + r1r3Div
 
     return r1
-
-#x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets()
-x_train, x_val, y_train, y_val = divide_data_sets()
-
-#X_TEST = read_file_pandas('mlNOVA/X_test.csv').set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
-#linear_regression = linearRegression(x_train, y_train, x_val, y_val, x_test, y_test)
-#y_test_csv(linear_regression,X_TEST,'baseline-model.csv')
+                                                                                      
+x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets(0.8,0.1)
 
 test_data = read_file_pandas('mlNOVA/X_test.csv')
 X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
-Y_TEST = X_TEST.copy().drop(columns=['t'])
-poly_regression = validate_poly_regression(x_train, y_train, x_val, y_val, 5)
-y_test_csv(poly_regression,X_TEST, Y_TEST,'polynomial_submission.csv')
-validate_poly_regression(x_train, y_train, x_val, y_val, 3)
 
-#test_data = read_file_pandas('mlNOVA/X_test.csv')
-#X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
-#Y_TEST = X_TEST.copy().drop(columns=['t'])
-#knn_regression = validate_knn_regression(x_train, y_train, x_val, y_val)
-#y_test_csv(knn_regression,X_TEST, Y_TEST,'knn_submission.csv')
+##Linear Regression
+#linear_regression = linearRegression(x_train, y_train, x_val, y_val, x_test, y_test)
+#y_test_csv(linear_regression,test_data,'baseline-model.csv')
 
+##Polynomial Regression
+#Sample 1%
+#x_train_1p, x_val_1p, x_test_1p, y_train_1p, y_val_1p, y_test_1p = divide_data_sets(0.01,0.5)
+
+#Train our model
+#poly_reg, poly_reg_rmse = validate_poly_regression(x_train_1p, y_train_1p, x_val_1p, y_val_1p, range(1,6), RidgeCV(alphas=[1**-4, 1**-3, 1**-2,1**-1]))
+
+#Evaluate how good the model is
+#y_pred = poly_reg.predict(x_test_1p)
+#print('The test error of poly_reg is: ', rmse(y_pred,y_test_1p))
+
+#Create submission file
+#y_test_csv(poly_reg,test_data,'polynomial_submission.csv')
+
+##KNN
+#Train the model
+knn_regression = validate_knn_regression(x_train, y_train, x_val, y_val)
+
+
+#Evaluate how good the model is
+y_pred = knn_regression.predict(x_test)
+print('The test error of KNN is: ', rmse(y_pred,y_test))
+
+#Create submission file
+y_test_csv(knn_regression,X_TEST,'knn_submission.csv')
+                                                                                      
 
