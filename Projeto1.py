@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split, GroupShuffleSplit
+import scipy
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.linear_model import LinearRegression
@@ -21,6 +22,10 @@ def divide_data_sets(train_size, val_size):
     #sns.heatmap(corr,annot=True)
 
     idx = range(0,data.shape[0], 257)
+
+    #r1X, r1Y, r2X, r2Y, r3X, r3Y = calculateR(data)
+    #data = data.assign(r1X=r1X)
+    #data = data.assign(r1Y=r1Y)
 
     x = data.iloc[idx]
     x = x.drop(columns=['v_x_1', 'v_y_1', 'v_x_2', 'v_y_2', 'v_x_3', 'v_y_3', 'Id'])
@@ -78,7 +83,50 @@ def get_score(actual, predicted):
     rmse = np.sqrt(mse)
     # Print the RMSE
     print("The calculated Root Mean Square Error (RMSE) is: " + str(rmse))
+                                                                                      
+def calculateR (data):
+    gravConst = scipy.constants.G
 
+    colX1 = data['x_1']
+    colY1 = data['y_1']
+    colX2 = data['x_2']
+    colY2 = data['y_2']
+    colX3 = data['x_3']
+    colY3 = data['y_3']
+
+    r1X = []
+    r1Y = []
+    r2X = []
+    r2Y = []
+    r3X = []
+    r3Y = []
+
+    for i in range(len(colX1)):
+        r1X.append(calculateRi(colX1, colX2, colX3, gravConst, i))
+        r1Y.append(calculateRi(colY1, colY2, colY3, gravConst, i))
+        r2X.append(calculateRi(colX2, colX1, colX3, gravConst, i))
+        r2Y.append(calculateRi(colY2, colY1, colY3, gravConst, i))
+        r3X.append(calculateRi(colX3, colX1, colX2, gravConst, i))
+        r3Y.append(calculateRi(colY3, colY1, colY2, gravConst, i))
+
+    return r1X, r1Y, r2X, r2Y, r3X, r3Y
+
+def calculateRi(col1, col2, col3, gravConst, i):
+    r1r2V = col1[i] - col2[i]
+    r1r3V = col1[i] - col3[i]
+    r1r2Div = 0
+    r1r3Div = 0
+
+    if (r1r2V) != 0: 
+        r1r2Div = -1 * gravConst * (r1r2V / (r1r2V ** 3))
+
+    if (r1r3V) != 0: 
+        r1r3Div = -1 * gravConst * (r1r3V / (r1r3V ** 3)) 
+
+    r1 = r1r2Div + r1r3Div
+
+    return r1
+                                                                                      
 x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets(0.8,0.1)
 
 test_data = read_file_pandas('mlNOVA/X_test.csv')
@@ -105,6 +153,7 @@ X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0
 ##KNN
 #Train the model
 knn_regression = validate_knn_regression(x_train, y_train, x_val, y_val)
+
 
 #Evaluate how good the model is
 y_pred = knn_regression.predict(x_test)
