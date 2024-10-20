@@ -17,15 +17,16 @@ import time
 def divide_data_sets(train_size, val_size):
     data = read_file_pandas('mlNOVA/X_train.csv')
 
-    #sns.pairplot(data.sample(200), kind="hist")
-    #corr = data.corr()
-    #sns.heatmap(corr,annot=True)
+    #to show extra information
+    sns.pairplot(data.sample(200), kind="hist")
+    corr = data.corr()
+    sns.heatmap(corr,annot=True)
 
     idx = range(0,data.shape[0], 257)
-
-    #r1X, r1Y, r2X, r2Y, r3X, r3Y = calculateR(data)
-    #data = data.assign(r1X=r1X)
-    #data = data.assign(r1Y=r1Y)
+    
+    #column transformer. used to add features.
+    #data = column_transformer(data)
+    
 
     x = data.iloc[idx]
     x = x.drop(columns=['v_x_1', 'v_y_1', 'v_x_2', 'v_y_2', 'v_x_3', 'v_y_3', 'Id'])
@@ -59,14 +60,8 @@ def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
     # Predict on the validation data
     y_validation_pred = pipeline.predict(x_val)
 
-    # Predict on the test data
-    #y_test_pred = pipeline.predict(x_test)
-    #y_pred = pipeline.predict()
-
     print("Validation Score:")
     rmse(y_val, y_validation_pred)
-    #print("Test Score:")
-    #get_score(y_test, y_test_pred)
 
     end_time = time.time()
     print("--- Elapsed %s seconds to train the linear model---" % (end_time - start_time))
@@ -76,37 +71,7 @@ def linearRegression(x_train, y_train, x_val, y_val, x_test, y_test):
     return pipeline
 
 
-def y_test_csv(model,x_test,file_name):
-    y_test_pred = model.predict(x_test)
-    y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',4:'x_3',5:'y_3'})
-    y_test_pred.index.name = 'id'
-
-    y_test_pred.to_csv(file_name)
-
-def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
-    labels = ['x_1','y_1','x_2','y_2','x_3','y_3']
-    MAX = 500
-    if len(y_test) > MAX:
-        idx = np.random.choice(len(y_test),MAX, replace=False)
-    else:
-        idx = np.arange(len(y_test))
-    plt.figure(figsize=(10,10))
-
-    for i in range(6):
-        x0 = np.min(y_test[idx,i])
-        x1 = np.max(y_test[idx,i])
-        plt.subplot(3,2,i+1)
-        plt.scatter(y_test[idx,i],y_pred[idx,i])
-        plt.xlabel('True '+labels[i])
-        plt.ylabel('Predicted '+labels[i])
-        plt.plot([x0,x1],[x0,x1],color='red')
-        plt.axis('square')
-    plt.savefig(plot_title+'.pdf')
-    plt.show()
-
 def validate_poly_regression(x_train, y_train, x_val, y_val, degrees=range(1,15), regressor=None, max_features=None):
-    print("Polynomial Regression")
-
     start_time = time.time()
 
     if regressor == None:
@@ -157,6 +122,34 @@ def validate_knn_regression(x_train, y_train, x_val, y_val, k=30):
 
     return pipeline
 
+def y_test_csv(model,x_test,file_name):
+    y_test_pred = model.predict(x_test)
+    y_test_pred = pd.DataFrame(y_test_pred).rename(columns={0:'x_1',1:'y_1',2:'x_2',3:'y_2',4:'x_3',5:'y_3'})
+    y_test_pred.index.name = 'id'
+
+    y_test_pred.to_csv(file_name)
+
+def plot_y_yhat(y_test,y_pred, plot_title = "plot"):
+    labels = ['x_1','y_1','x_2','y_2','x_3','y_3']
+    MAX = 500
+    if len(y_test) > MAX:
+        idx = np.random.choice(len(y_test),MAX, replace=False)
+    else:
+        idx = np.arange(len(y_test))
+    plt.figure(figsize=(10,10))
+
+    for i in range(6):
+        x0 = np.min(y_test[idx,i])
+        x1 = np.max(y_test[idx,i])
+        plt.subplot(3,2,i+1)
+        plt.scatter(y_test[idx,i],y_pred[idx,i])
+        plt.xlabel('True '+labels[i])
+        plt.ylabel('Predicted '+labels[i])
+        plt.plot([x0,x1],[x0,x1],color='red')
+        plt.axis('square')
+    plt.savefig(plot_title+'.pdf')
+    plt.show()
+
 def read_file_pandas(path):
     if path.endswith('.csv'):
         return pd.read_csv(path)
@@ -179,6 +172,7 @@ def get_score(actual, predicted):
     #acc_score = accuracy_score(actual, predicted)
     #print('accuracy score : ', acc_score)
 
+#calculate the position vectors of the newtonian equations of motion
 def calculateR (data):
     gravConst = scipy.constants.G
 
@@ -222,6 +216,37 @@ def calculateRi(col1, col2, col3, gravConst, i):
 
     return r1
 
+def column_transformer(data):
+    col1X = data['x_1']
+    col1Y = data['y_1']
+    col2X = data['x_2']
+    col2Y = data['y_2']
+    col3X = data['x_3']
+    col3Y = data['y_3']
+    
+    
+    #newtonian equation vectors
+    #r1x, r1y, r2x, r2y, r3x, r3y = calculateR(data)
+    #data = data.assign(r2x = r2x)
+    #data = data.assign(r2y = r2y)
+
+    #x squared
+    newCol = col1X**2
+    data = data.assign(xSquared = newCol)  
+
+    #mean dist between points
+    dist1_3 = ((col3Y - col1Y)**2 + (col3X - col1X)**2)**1/2
+    dist1_2 = ((col2Y - col1Y)**2 + (col2X - col1X)**2)**1/2
+    dist2_3 = ((col3Y - col2Y)**2 + (col3X - col2X)**2)**1/2
+    newCol2 = (dist1_2 + dist1_3 + dist2_3)/3
+    data = data.assign(dist = newCol2)
+
+    #mean of x
+    newCol3 = (col1X + col2X + col3X)/3
+    data = data.assign(mean = newCol3)
+        
+    return data
+
 x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets(0.8,0.1)
 
 test_data = read_file_pandas('mlNOVA/X_test.csv')
@@ -246,7 +271,6 @@ X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0
 #y_test_csv(poly_reg,X_TEST,'polynomial_submission.csv')
 
 ##KNN
-Train the model
 knn_regression = validate_knn_regression(x_train, y_train, x_val, y_val)
 
 #Evaluate how good the model is
@@ -254,4 +278,4 @@ y_pred = knn_regression.predict(x_test)
 print('The test error of KNN is: ', rmse(y_pred,y_test))
 
 #Create submission file
-y_test_csv(knn_regression,X_TEST,'knn_submission.csv')
+#y_test_csv(knn_regression,X_TEST,'knn_submission.csv')
