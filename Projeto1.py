@@ -15,7 +15,7 @@ import time
 
 
 def divide_data_sets(train_size, val_size):
-    data = read_file_pandas('../X_train.csv')
+    data = read_file_pandas('mlNOVA/X_train.csv')
 
     #sns.pairplot(data.sample(200), kind="hist")
     #corr = data.corr()
@@ -224,7 +224,7 @@ def calculateRi(col1, col2, col3, gravConst, i):
 
 x_train, x_val, x_test, y_train, y_val, y_test = divide_data_sets(0.8,0.1)
 
-test_data = read_file_pandas('../X_test.csv')
+test_data = read_file_pandas('mlNOVA/X_test.csv')
 X_TEST = test_data.set_index('Id').rename(columns={'x0_1':'x_1','y0_1':'y_1','x0_2':'x_2','y0_2':'y_2','x0_3':'x_3','y0_3':'y_3'})
 
 ##Linear Regression
